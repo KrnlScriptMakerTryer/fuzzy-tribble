@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FLUX 2 Pro Image Generator</title>
+
+<style>
+  body {
+    background: #0b0b0b;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 20px;
+  }
+  h1 {
+    margin-bottom: 10px;
+  }
+  input, button {
+    width: 90%;
+    max-width: 420px;
+    padding: 12px;
+    font-size: 16px;
+    margin: 6px 0;
+    border-radius: 6px;
+    border: none;
+  }
+  button {
+    background: #1e90ff;
+    color: white;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #187bcd;
+  }
+  img {
+    margin-top: 20px;
+    max-width: 100%;
+    border-radius: 10px;
+  }
+  #status {
+    margin-top: 10px;
+    opacity: 0.85;
+  }
+</style>
+</head>
+
+<body>
+
+<h1>FLUX 2 Pro Image Generator</h1>
+
+<input id="prompt" placeholder="Describe the image you want…" />
+<button onclick="generate()">Generate</button>
+
+<p id="status"></p>
+<img id="result" />
+
+<script>
+const API_KEY = "pk_live_Y2xlcmsuaGlnZ3NmaWVsZC5haSQ";
+
+async function generate() {
+  const prompt = document.getElementById("prompt").value.trim();
+  const status = document.getElementById("status");
+  const img = document.getElementById("result");
+
+  if (!prompt) {
+    status.textContent = "Please enter a prompt.";
+    return;
+  }
+
+  status.textContent = "Creating FLUX 2 Pro job...";
+  img.src = "";
+
+  try {
+    // 1️⃣ Create job
+    const jobRes = await fetch("https://api.bfl.ml/v1/flux-pro-2", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        prompt: prompt,
+        width: 1024,
+        height: 1024,
+        steps: 30
+      })
+    });
+
+    const job = await jobRes.json();
+    if (!job.id) throw job;
+
+    status.textContent = "Generating image…";
+
+    // 2️⃣ Poll result
+    let result;
+    while (true) {
+      await new Promise(r => setTimeout(r, 2000));
+
+      const pollRes = await fetch(
+        `https://api.bfl.ml/v1/get_result?id=${job.id}`,
+        {
+          headers: {
+            "Authorization": "Bearer " + API_KEY
+          }
+        }
+      );
+
+      result = await pollRes.json();
+
+      if (result.status === "Ready") break;
+      if (result.status === "Failed") throw result;
+    }
+
+    // 3️⃣ Show image
+    img.src = result.result.sample;
+    status.textContent = "Done ✅";
+
+  } catch (err) {
+    console.error(err);
+    status.textContent = "Error ❌ (open console)";
+  }
+}
+</script>
+
+</body>
+</html>
